@@ -26,7 +26,7 @@ separate; retain the existing application environment and check for conflicts.
 
 ## Automatic cycle
 
-Run from the repository root as shown in README.md. One invocation processes one
+Run from the repository root using the command above. One invocation processes one
 task, repeating this order when review requires fixes:
 
 1. **Coder:** reads requirements, phase status and memory, edits product files,

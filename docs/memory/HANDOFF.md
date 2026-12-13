@@ -1,5 +1,17 @@
 # Handoff
 
+## README rewrite
+
+The owner requested a four-section README covering the app, its use cases, setup
+and usage, and pipeline flows. Independent review approved the rewrite. All 36
+Node UI tests passed, along with local link, PowerShell syntax, diagram structure,
+and diff checks. Mermaid rendering remains unverified. No findings are open.
+[Review and verification](../runs/2026-12-13-readme-rewrite/REPORT.md).
+
+Continue with the next owner-scoped task.
+
+## Clean export
+
 CLEAN-EXPORT is complete: Email Checker source-only repository independently
 approved by clean_export_review. [Review](../runs/bootstrap/REVIEW_1.md),
 [verification](../runs/bootstrap/REPORT.md), [setup](../SETUP.md),

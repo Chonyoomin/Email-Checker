@@ -1,85 +1,90 @@
 # Email Checker
 
-A local email scam-checking prototype: paste a message, import an `.eml`, or select
-an email through read-only Gmail access. LAYA runs on your computer. Gmail is optional.
+## What it is
 
-**Experimental model:** a low score does not establish legitimacy. The original
-baseline missed 8 of 12 source-labeled phishing examples; the first specialized
-candidate failed its improvement gate. [Known limits](docs/KNOWN_LIMITATIONS.md).
+Email Checker is an experimental web app for spotting signs of phishing and scams
+in individual emails. It runs the LAYA model on your computer and shows an
+uncalibrated score out of 100, with separate indicators for credential theft,
+impersonation, payment fraud, and pressure tactics.
 
-Left all the agents and MD files transparent.
+## When to use it
 
-## Start here
+Use it to take a closer look at a suspicious login alert, invoice, or payment
+request. The preview shows the extracted message text and link destinations.
+The app leaves linked websites and attachments unopened.
 
-- [Complete Windows setup](docs/SETUP.md): prerequisites, dependencies, model, launch and checks.
-- [AI setup prompts](prompts/README.md): project installation, optional Gmail and verification.
-- [Optional Gmail setup](docs/GMAIL_SETUP.md).
-- [Docker](docs/DOCKER.md): optional Linux CPU container; native Windows is the primary setup.
-- [Publish this folder as a new GitHub repo](PUBLISHING.md).
+Paste or import an email offline after setup. Optional read-only Gmail access
+requires an internet connection to retrieve messages.
 
-Python 3.14 is required by the pinned dependencies. Run PowerShell from this folder:
+Treat a low score as inconclusive. The baseline detected 4 of 12 source-labeled
+phishing messages at the evaluation cutoff. [Known limitations](docs/KNOWN_LIMITATIONS.md)
+
+## How to use it
+
+For first-time setup, run these commands from the project folder in PowerShell
+with 64-bit Python 3.14. Setup needs internet and downloads about 843 MB of model
+weights plus configuration files.
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.lock
 .\.venv\Scripts\python -m pip install --no-deps --no-build-isolation -e .
 .\.venv\Scripts\python -m bad_email_check.setup_checkpoint
+```
+
+Start the app with these two commands each time.
+
+```powershell
 $env:EMAIL_CHECK_CHECKPOINT_PATH = 'checkpoints/laya-english'
 .\.venv\Scripts\python -m bad_email_check
 ```
 
-Open http://127.0.0.1:8000. After first-time setup, repeat only the last two commands.
-The download is approximately 843 MB of weights plus configuration; dependencies
-and optional Docker images require additional disk space. Setup needs internet;
-paste/import inference works offline afterward. Stop the app with Ctrl+C.
+1. Open [127.0.0.1:8000](http://127.0.0.1:8000) and wait for **Local model ready**.
+2. Choose **Paste text** or **Import .eml** and select **Preview email**. In the
+   **Gmail** tab, use **Connect Gmail**, then **Refresh list**, and select a
+   message to preview it. [Gmail setup](docs/GMAIL_SETUP.md)
+3. Select **Scan email** to see the assessment. Press **Ctrl+C** in PowerShell
+   when you want to stop the app.
 
-Use **Preview email** to inspect extracted text, then **Scan email** for an experimental
-uncalibrated score. Websites and attachments are not inspected. Inputs that exceed
-the complete 2,048-token context yield no score. Runtime limits and API behavior are
-in [model setup](docs/PHASE_3.md) and [the API guide](docs/API.md).
+[Full setup and verification](docs/SETUP.md) · [Docker setup](docs/DOCKER.md)
 
-**Report a malicious email** saves an example locally only with explicit retention
-consent. Load saved examples to find and delete submissions. Reports need verification
-before future training; submission does not immediately change the model.
-[Feedback and privacy](docs/FEEDBACK.md).
+## Pipeline flow
 
-## Verify
+### Preview and scan
 
-```powershell
-.\.venv\Scripts\python -m pytest -q -m "not real_model"
-.\.venv\Scripts\python -m ruff check src tests/product
-.\.venv\Scripts\python -m ruff format --check src tests/product
-.\.venv\Scripts\python -m pip check
-node --test tests/ui/*.cjs
+```mermaid
+flowchart TD
+    paste["Pasted text"] --> extract["Extract text, headers, and link destinations"]
+    eml["Imported .eml"] --> extract
+    gmail["Selected Gmail message"] --> fetch["Retrieve via read-only Gmail API"]
+    fetch --> extract
+    extract -->|Preview| preview["Show message evidence and warnings"]
+    extract -->|Scan| status{"Extraction status"}
+    status -->|Complete| coverage{"Full input fits 2,048 tokens?"}
+    status -->|Incomplete| review["Needs review · no score"]
+    status -->|Failed| failed["Assessment failed · no score"]
+    coverage -->|Yes| laya["Assess with local LAYA"]
+    coverage -->|No| review
+    laya --> validate["Validate estimates and coverage"]
+    laya -->|Inference error| failed
+    validate -->|Incomplete coverage| review
+    validate -->|Invalid output| failed
+    validate -->|Valid and complete| result["Show overall score and separate indicators"]
 ```
 
-Node.js is optional for running the app and required for the UI checks. To verify
-real offline inference after model setup without training:
+The token limit includes the model's questions. LAYA makes one overall judgment
+for the score and four separate judgments for the indicators.
 
-```powershell
-$env:EMAIL_CHECK_RUN_REAL_MODEL = '1'
-.\.venv\Scripts\python -m pytest tests/product/test_offline_import.py -q
-$env:EMAIL_CHECK_RUN_REAL_MODEL = $null
+### Optional feedback
+
+If you know the email is malicious, use **Report a malicious email** when you see
+**Experimental assessment** or **Needs review**. The app saves the email content
+locally only with your consent. Reports require verification before any future
+training. [Feedback and deletion](docs/FEEDBACK.md)
+
+```mermaid
+flowchart LR
+    report["Report a malicious email"] --> consent["Consent to save the extracted email"]
+    consent --> submit["Submit malicious example"]
+    submit --> feedback["Save locally as unverified feedback"]
 ```
-
-## Development and repository contents
-
-Start with [AGENTS.md](AGENTS.md). Codex, Claude Code or another assistant can follow
-the shared Markdown workflow: **coder -> independent reviewer -> documenter**.
-LangChain/Ollama development tooling is optional and separate from product scans;
-[instructions](docs/AGENT_WORKFLOW.md). Do not resume deferred training automatically.
-
-- `src/bad_email_check/`: application, local inference and optional offline training tools.
-- `tests/`: synthetic fixtures, unit/UI checks and explicitly opt-in real-model checks.
-- `docs/`: setup, operation, requirements, limitations and concise agent memory.
-- `prompts/`: copy-paste instructions for a setup or coding assistant.
-- `requirements*.lock`: separate native, Linux and development-tool dependency pins.
-
-This is a source-only export. It contains no Git history, virtualenv, personal email,
-Google client JSON, tokens, databases, corpora, reviewed labels, model weights,
-training candidates or old execution logs. The original project and its local data
-remain separate. [History and provenance](docs/PROJECT_HISTORY.md).
-
-The internal Python module remains `bad_email_check` and the configuration prefix
-remains `EMAIL_CHECK_`; setup commands use those stable names.
-[Licensing and third-party components](THIRD_PARTY_NOTICES.md).

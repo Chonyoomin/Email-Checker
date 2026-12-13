@@ -55,6 +55,7 @@ the hashes in `src/bad_email_check/laya_checkpoint.json`. It uses
 Approximately 843 MB of weights plus tokenizer/config files are downloaded. Keep
 the ignored checkpoint directory locally; never add it to Git. This export includes
 no model weights. Runtime loading does not download missing files.
+[Model attribution and third-party components](../THIRD_PARTY_NOTICES.md).
 
 ## 5. Configure and launch
 
@@ -83,17 +84,31 @@ Lunch is at noon.
 ```
 
 Preview, then scan. Confirm an experimental uncalibrated result or an explicit
-incomplete/error state; never infer accuracy from this example. Test import using
-`tests/fixtures/offline_message.eml`. The automated nontraining offline check is:
+incomplete/error state. Test import using `tests/fixtures/offline_message.eml`.
+These checks exercise setup and scan behavior with synthetic input.
+
+### Fast checks
+
+```powershell
+.\.venv\Scripts\python -m pytest -q -m "not real_model"
+.\.venv\Scripts\python -m ruff check src tests/product
+.\.venv\Scripts\python -m ruff format --check src tests/product
+.\.venv\Scripts\python -m pip check
+node --test tests/ui/*.cjs
+```
+
+Install Node.js to run the UI checks.
+
+### Real-model offline check
+
+Run this opt-in check after model setup. The full `real_model` marker also
+includes an optional training spike, so select the offline import test directly.
 
 ```powershell
 $env:EMAIL_CHECK_RUN_REAL_MODEL = '1'
 .\.venv\Scripts\python -m pytest tests/product/test_offline_import.py -q
 $env:EMAIL_CHECK_RUN_REAL_MODEL = $null
 ```
-
-Run the [fast checks](../README.md#verify) separately. Do not run the entire
-`real_model` marker by default: it also includes an optional training spike.
 
 ## 7. Optional Gmail and Docker
 
